@@ -26,6 +26,21 @@ var LUNCH_BREAK = {
 
 var SLOT_INTERVAL = 30; // minutos entre inícios de horário
 
+/* Horários especiais por mês (pedido da Gisele). Vale só no mês indicado;
+   fora dele, segue o horário normal acima. Mesma tabela do motor de
+   disponibilidade no n8n — mudou aqui, muda lá.
+   dia da semana: 1=Seg ... 6=Sáb (domingo fechado) */
+var HORARIOS_ESPECIAIS = {
+    '2026-12': {
+        1: [['14:00', '20:00']],
+        2: [['09:30', '12:30'], ['14:00', '22:00']],
+        3: [['09:30', '12:30'], ['14:00', '22:00']],
+        4: [['09:30', '12:30'], ['14:00', '22:00']],
+        5: [['09:30', '12:30'], ['14:00', '22:00']],
+        6: [['09:00', '12:30'], ['14:00', '20:00']]
+    }
+};
+
 function toMin(str) {
     var p = str.split(':');
     return parseInt(p[0], 10) * 60 + parseInt(p[1], 10);
@@ -38,7 +53,15 @@ function pad2(n) {
 /* Janelas de atendimento do dia, já pulando completamente o almoço.
    Segunda: janela única 14:00–19:00 (sem bloqueio de almoço).
    Terça a sábado: manhã até 12:00, retorno às 14:00.               */
-function getDayWindows(weekday) {
+function getDayWindows(weekday, y, mo) {
+    if (y !== undefined) {
+        var especial = HORARIOS_ESPECIAIS[y + '-' + pad2(mo + 1)];
+        if (especial) {
+            return (especial[weekday] || []).map(function(j) {
+                return { open: toMin(j[0]), close: toMin(j[1]) };
+            });
+        }
+    }
     var hours = BUSINESS_HOURS[weekday];
     if (!hours) return []; // domingo: fechado
 
@@ -60,7 +83,7 @@ function getDayWindows(weekday) {
    nem passa do fechamento.                                          */
 function generateSlots(y, mo, d, serviceDuration) {
     var weekday = new Date(y, mo, d).getDay();
-    var windows = getDayWindows(weekday);
+    var windows = getDayWindows(weekday, y, mo);
     if (!windows.length) return [];
 
     var now = new Date();
